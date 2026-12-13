@@ -1,6 +1,6 @@
 CC      ?= gcc
 CFLAGS  ?= -std=c11 -Wall -Wextra -O2
-LDLIBS  := -pthread -lrt
+LDLIBS  := -pthread -lrt -lm
 
 PROGRAMY := admin centrala czujnik zraszacz
 

@@ -3,6 +3,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -43,7 +44,7 @@ static void inicjalizuj_segment(shm_t *s)
 
     const char *env = getenv("PODLEWANIE_SEK_NA_MIN");
     double skala = env ? atof(env) : DOMYSLNE_SEK_NA_MIN;
-    s->sek_na_min = skala > 0 ? skala : DOMYSLNE_SEK_NA_MIN;
+    s->sek_na_min = (isfinite(skala) && skala > 0) ? skala : DOMYSLNE_SEK_NA_MIN;
 
     s->W_zad = DOMYSLNE_W_ZAD;
     s->Y = DOMYSLNE_Y;
@@ -154,6 +155,10 @@ int sem_czekaj(sem_t *sem, double timeout_s)
     if (timeout_s < 0) {
         r = sem_wait(sem);
     } else {
+        /* Wywołujący czekają w pętli i przeliczają pozostały czas, więc
+         * ograniczenie pojedynczego oczekiwania chroni tylko przed przepełnieniem. */
+        if (timeout_s > 3600.0)
+            timeout_s = 3600.0;
         struct timespec ts;
 #if defined(__GLIBC__) && (__GLIBC__ > 2 || (__GLIBC__ == 2 && __GLIBC_MINOR__ >= 30))
         /* zegar monotoniczny – odporny na zmiany czasu systemowego */

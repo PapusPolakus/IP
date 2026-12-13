@@ -10,6 +10,7 @@
 #include "common.h"
 
 #include <errno.h>
+#include <math.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,19 +19,39 @@
 static const char *KTO = "ADMIN";
 static shm_t *s;
 
+/* Wczytuje całą linię; zbyt długą linię odrzuca w całości (zwraca 0), przy EOF zwraca -1. */
+static int wczytaj_linie(char *bufor, size_t rozmiar)
+{
+    if (!fgets(bufor, (int)rozmiar, stdin))
+        return -1;
+    if (strchr(bufor, '\n') == NULL && !feof(stdin)) {
+        int c;
+        while ((c = getchar()) != '\n' && c != EOF)
+            ;
+        return 0;
+    }
+    return 1;
+}
+
 static int wczytaj_liczbe(const char *zacheta, double *wynik)
 {
     char linia[128];
     printf("%s", zacheta);
     fflush(stdout);
-    if (!fgets(linia, sizeof(linia), stdin))
-        return -1;
+    int r = wczytaj_linie(linia, sizeof(linia));
+    if (r <= 0)
+        return r;
+    char *przecinek = strchr(linia, ',');
+    if (przecinek)
+        *przecinek = '.';
     char *koniec;
     errno = 0;
     double v = strtod(linia, &koniec);
+    if (koniec == linia || errno != 0 || !isfinite(v))
+        return 0;
     while (*koniec == ' ' || *koniec == '\t' || *koniec == '\n' || *koniec == '\r')
         koniec++;
-    if (koniec == linia || *koniec != '\0' || errno != 0)
+    if (*koniec != '\0')
         return 0;
     *wynik = v;
     return 1;
@@ -158,15 +179,21 @@ int main(int argc, char **argv)
         fflush(stdout);
 
         char linia[32];
-        if (!fgets(linia, sizeof(linia), stdin))
+        int r = wczytaj_linie(linia, sizeof(linia));
+        if (r < 0)
             break;
+        linia[strcspn(linia, " \t\r\n")] = '\0';
+        if (r == 0 || strlen(linia) > 1) {
+            printf("Nieznana opcja.\n");
+            continue;
+        }
         switch (linia[0]) {
         case '1': ustaw_W_zad(); break;
         case '2': ustaw_Y(); break;
         case '3': pokaz_stan(); break;
         case '9': zamknij_system(); return EXIT_SUCCESS;
         case '0': shm_odlacz(s); return EXIT_SUCCESS;
-        case '\n': break;
+        case '\0': break;
         default: printf("Nieznana opcja.\n");
         }
     }

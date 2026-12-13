@@ -167,6 +167,15 @@ int main(void)
 
     log_msg(KTO, "stan początkowy: %s", nazwa_stanu_centrali(stan));
 
+    /* Poprzednia centrala mogła zginąć (np. kill -9) w trakcie podlewania. */
+    shm_zablokuj(s);
+    int zraszacz_wlaczony_na_starcie = s->status_zraszacza;
+    shm_odblokuj(s);
+    if (zraszacz_wlaczony_na_starcie) {
+        log_msg(KTO, "zraszacz jest włączony po poprzedniej sesji – wyłączanie");
+        wyslij_polecenie_podlewania(0);
+    }
+
     while (!zamykanie()) {
         switch (stan) {
         case C_W_SPOCZYNKU:

@@ -3,3 +3,4 @@
 /czujnik
 /zraszacz
 *.o
+/tests/mutex_holder

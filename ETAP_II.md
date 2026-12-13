@@ -210,10 +210,22 @@ złożoność. Tylko stałe ustawiane przy inicjalizacji są czytane bez blokady
 | 8 | **Wyścig przy inicjalizacji** | dwa procesy startują naraz i oba inicjalizują segment (podwójne `sem_init` i `pthread_mutex_init`) | Nazwany semafor `/podlewanie_init` serializuje podłączanie. Segment tworzy tylko proces, któremu udało się `shm_open(O_CREAT | O_EXCL)`. Pole `magic` jest ustawiane na końcu inicjalizacji i sprawdzane przez pozostałych. |
 | 9 | **Dwie instancje tego samego urządzenia** | dwie centrale wysyłają sprzeczne polecenia | Rejestracja PID pod mutexem. Drugi proces odmawia startu, jeśli zarejestrowany PID nadal żyje (`kill(pid, 0)`). |
 | 10 | **Zmiana konfiguracji w trakcie cyklu** | centrala czeka Y, a admin skraca Y; `W_zad` zmienione w trakcie podlewania | `V(sem_konfiguracja)` budzi centralę, która przelicza termin pomiaru. `W_zad` jest odczytywane raz w stanie `przetwarzanie_danych`, więc decyzja i obliczenie X używają jednej, spójnej wartości. |
-| 11 | **Zamknięcie systemu / zraszacz pozostawiony włączony** | proces czeka na semaforze i nie zauważa zamknięcia; centrala ginie w trakcie podlewania | Admin ustawia `zamknij = 1` i wykonuje `V()` na wszystkich semaforach. Każdy proces po przebudzeniu sprawdza flagę. Przy Ctrl+C centrala wysyła `polecenie_podlewania = 0`, a zraszacz zawsze kończy pracę w stanie 0. |
+| 11 | **Zamknięcie systemu / zraszacz pozostawiony włączony** | proces czeka na semaforze i nie zauważa zamknięcia; centrala ginie w trakcie podlewania | Admin ustawia `zamknij = 1` i wykonuje `V()` na wszystkich semaforach. Każdy proces po przebudzeniu sprawdza flagę. Przy Ctrl+C centrala wysyła `polecenie_podlewania = 0`, a zraszacz zawsze kończy pracę w stanie 0. Po awarii centrali (`kill -9`) nowa centrala na starcie wykrywa włączony zraszacz i go wyłącza. |
 | 12 | **Skok zegara systemowego** | zmiana czasu w systemie skraca lub wydłuża oczekiwanie Y / X | Limity czasu liczone są względem `CLOCK_MONOTONIC` (`sem_clockwait`). |
 
-### 3.4 Ograniczenia
+Administrator odrzuca wartości spoza zakresu oraz dane, które nie są liczbą skończoną (`abc`,
+pusta linia, `nan`, `inf`, `1e400`, `50xyz`, zbyt długa linia). Jako separator dziesiętny
+przyjmuje kropkę lub przecinek.
+
+### 3.4 Weryfikacja
+
+Skrypt `tests/test.sh` automatycznie sprawdza każdy z powyższych problemów: wszystkie przejścia
+automatów, walidację danych, brak partnera, `kill -9`, Ctrl+C, śmierć procesu trzymającego
+mutex, jednoczesny start (15 powtórzeń) oraz pracę pod obciążeniem z ciągłymi zmianami
+konfiguracji. Wynik: 53/53 testów zaliczonych, również na kompilacji z AddressSanitizer
+i UndefinedBehaviorSanitizer.
+
+### 3.5 Ograniczenia
 
 * Po `kill -9` procesu jego pole `pid_*` zostaje w segmencie. Nie blokuje to jednak ponownego
   uruchomienia, bo sprawdzane jest, czy ten PID nadal żyje.

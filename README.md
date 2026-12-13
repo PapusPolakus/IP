@@ -18,3 +18,19 @@ make
   (zmienną odczytuje pierwszy uruchomiony proces).
 * Zamknięcie całego systemu: opcja `9` w konsoli administratora.
 * Sprzątanie po awarii: `./admin --reset`.
+
+## Testy
+
+```
+./tests/test.sh
+```
+
+Skrypt (ok. 2 minuty) uruchamia urządzenia jako osobne procesy i sprawdza:
+- pełny cykl pracy i wszystkie przejścia automatów stanów,
+- walidację danych administratora,
+- brak czujnika i brak zraszacza,
+- awarie procesów (`kill -9`, Ctrl+C, śmierć procesu trzymającego mutex),
+- jednoczesny start procesów,
+- działanie pod obciążeniem.
+
+Na Windowsie projekt działa w WSL2 (`wsl --install`, potem `sudo apt install build-essential`).
